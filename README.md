@@ -8,6 +8,7 @@ The extension lives in [`Stockfish-Arrow/`](Stockfish-Arrow/). `STOCKF~1.ZIP` is
 
 - **Best-move arrow** from Stockfish 17.1 Lite, running entirely on your computer.
 - **Human moves** (switch): keeps suggestions to moves a person would find, and steps around "computer moves" that only work through deep calculation.
+- **Top 3 moves** (switch): draws the three best moves with their numbers on the arrows. Green is an ordinary move, orange a sacrifice the engine backs, gray a move only an engine would find.
 - **Sacrifice finder** (switch): asks the engine to judge every sacrifice in the position and shows one when it wins the game or material, or at least holds up.
 - **Openings** (tick boxes): plays your chosen openings from a built-in book, then hands over to the engine.
   - As White: Vienna Game, King's Gambit, Evans Gambit, Fried Liver Attack, Danish Gambit, Smith-Morra Gambit, Alien Gambit, Queen's Gambit.

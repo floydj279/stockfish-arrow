@@ -1,3 +1,34 @@
+VALIDATION OF VERSION 1.2.0 — 10 December 2026
+(Top 3 moves)
+
+65 automated unit tests pass (node --test tests/*.test.mjs): the 59 from 1.1.0
+plus six for the top-move classification: numbering in engine order with the
+rest sorted by score, orange only for sacrifices the engine backs, gray only
+for moves that look bad at a glance and hold up in the full search, no gray
+for a move that is simply bad or for a short forced mate, short and duplicated
+candidate lists.
+
+Real engine, classification run in Node against the bundled WebAssembly on
+138 positions from seven opening and middlegame lines (0.6 s per position):
+of 398 moves shown, 378 were ordinary, 17 engine-only and 3 sacrifices; 9 were
+marked much worse. Classifying a position took at most 13 ms.
+
+Headless Chrome for Testing 158.0.8127.88 with the unpacked extension, on the
+practice board:
+- Switch off: one green arrow with no number, as in 1.1.0.
+- Switch on, starting position: three green arrows numbered 1 to 3, the first
+  one thick, and the same three listed in the panel with scores.
+- Sacrifice test position, Sacrifice finder off: Bxh7+ is number 1 in orange
+  with "Sacrifice · winning"; the other two are faded and marked much worse.
+- King's Gambit after 4...g4: Ne5 green, Ng5 gray (engine-only), Ng1 green.
+- Queen-offer position: Nxe5 orange number 1. With Human moves also on, the
+  thick green arrow moves to d4 (number 2) and Nxe5 stays orange.
+- Mate in one, a flipped board with Black to move, and a book move (shown
+  alone in blue) behave as described in README.txt.
+- The switch is restored after a reload. No page errors.
+Not tested: Chess.com itself. The board reader is unchanged from 1.0.0.
+
+
 VALIDATION OF VERSION 1.1.0 — 10 December 2026
 (Human moves, Sacrifice finder, Openings)
 

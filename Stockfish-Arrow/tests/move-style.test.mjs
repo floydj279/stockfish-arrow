@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   winPercent, scoreRank, parsePlacement, exchangeGain, materialOffers, confirmOffer, sacrificeCandidates,
-  materialSwing, pickSacrifice, describeSacrifice, pickHumanMove, glanceFrom, SACRIFICE_MIN,
+  materialSwing, pickSacrifice, describeSacrifice, pickHumanMove, glanceFrom, rankMoves, SACRIFICE_MIN,
 } from '../src/move-style.js';
 
 const cp = value => ({type: 'cp', value});
@@ -169,4 +169,75 @@ test('human mode tolerates missing data', () => {
   assert.equal(glanceFrom([]), null);
   const pick = pickHumanMove({fen: START, lines: [{move: 'e2e4', score: cp(30)}], glance: null});
   assert.equal(pick.move, 'e2e4');
+});
+
+test('top moves are numbered in engine order and colour-coded by kind', () => {
+  const lines = [
+    {move: 'd3h7', score: cp(393), pv: ['d3h7', 'g8h7', 'f3g5', 'h7g8', 'd1h5'], depth: 18},
+    {move: 'f3g5', score: cp(171), pv: ['f3g5'], depth: 18},
+    {move: 'h2h4', score: cp(154), pv: ['h2h4'], depth: 18},
+    {move: 'a2a3', score: cp(111), pv: ['a2a3'], depth: 18},
+  ];
+  const ranked = rankMoves({fen: GREEK_GIFT, lines});
+  assert.deepEqual(ranked.map(entry => [entry.rank, entry.move]), [[1, 'd3h7'], [2, 'f3g5'], [3, 'h2h4']]);
+  assert.equal(ranked[0].kind, 'sacrifice');
+  assert.equal(ranked[0].sacrifice.verdict, 'winning');
+  assert.equal(ranked[0].weak, false);
+  assert.equal(ranked[2].kind, 'best');
+  assert.equal(ranked[1].weak, true, 'a move far behind the first choice is flagged');
+});
+
+test('a move that only works deep in the calculation is an engine-only move', () => {
+  const lines = [
+    {move: 'g1f3', score: cp(40), pv: ['g1f3'], depth: 20},
+    {move: 'e2e4', score: cp(35), pv: ['e2e4'], depth: 20},
+    {move: 'd2d4', score: cp(30), pv: ['d2d4'], depth: 20},
+  ];
+  // At a glance Nf3 looked about 20 points worse than e4; the deep search prefers it.
+  const glance = glanceFrom([{move: 'e2e4', score: cp(40)}, {move: 'd2d4', score: cp(35)}, {move: 'g1f3', score: cp(-190)}]);
+  const ranked = rankMoves({fen: START, lines, glance});
+  assert.deepEqual(ranked.map(entry => entry.kind), ['engine', 'best', 'best']);
+  // Without a glance nothing can be called engine-only.
+  assert.deepEqual(rankMoves({fen: START, lines}).map(entry => entry.kind), ['best', 'best', 'best']);
+});
+
+test('a move that looks bad and is bad is ordinary, not engine-only', () => {
+  const lines = [{move: 'e2e4', score: cp(40), pv: []}, {move: 'd2d4', score: cp(35), pv: []}, {move: 'g2g4', score: cp(-180), pv: []}];
+  const glance = glanceFrom([{move: 'e2e4', score: cp(40)}, {move: 'd2d4', score: cp(35)}, {move: 'g2g4', score: cp(-190)}]);
+  const ranked = rankMoves({fen: START, lines, glance});
+  assert.equal(ranked[2].kind, 'best');
+  assert.equal(ranked[2].weak, true);
+});
+
+test('top moves cope with short lists, duplicates and forced mates', () => {
+  assert.deepEqual(rankMoves({fen: START, lines: []}), []);
+  const two = rankMoves({fen: START, lines: [{move: 'e2e4', score: cp(30)}, {move: 'e2e4', score: cp(30)}, {move: 'd2d4', score: cp(20)}]});
+  assert.deepEqual(two.map(entry => [entry.rank, entry.move]), [[1, 'e2e4'], [2, 'd2d4']]);
+  // A mate in one is never greyed out, even if a quick look missed it.
+  const fen = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1';
+  const glance = glanceFrom([{move: 'd1d8', score: cp(-300)}, {move: 'g1f1', score: cp(300)}]);
+  const ranked = rankMoves({fen, lines: [{move: 'd1d8', score: mate(1), pv: ['d1d8']}, {move: 'g1f1', score: cp(300), pv: []}], glance});
+  assert.equal(ranked[0].kind, 'best');
+  assert.equal(ranked[1].weak, true);
+});
+
+test('an unsound sacrifice among the top moves is not painted as a sacrifice', () => {
+  // Nxe5 offers the queen; here the engine says it loses, so it is just a bad move.
+  const lines = [{move: 'd2d4', score: cp(90), pv: []}, {move: 'h2h3', score: cp(70), pv: []}, {move: 'f3e5', score: cp(-400), pv: ['f3e5', 'g4d1']}];
+  const ranked = rankMoves({fen: LEGAL_TRAP, lines});
+  assert.equal(ranked[2].kind, 'best');
+  assert.equal(ranked[2].sacrifice, null);
+  assert.equal(ranked[2].weak, true);
+  // With the engine behind it, the same move is a sacrifice.
+  const sound = rankMoves({fen: LEGAL_TRAP, lines: [{move: 'f3e5', score: cp(166), pv: ['f3e5', 'g4d1', 'c4f7', 'e8e7', 'c3d5']}, lines[0], lines[1]]});
+  assert.equal(sound[0].kind, 'sacrifice');
+});
+
+test('top moves keep the engine\'s choice first and order the rest by score', () => {
+  const lines = [{move: 'e2e4', score: cp(30)}, {move: 'a2a3', score: cp(-20)}, {move: 'd2d4', score: cp(25)}, {move: 'g1f3', score: cp(28)}];
+  assert.deepEqual(rankMoves({fen: START, lines}).map(entry => entry.move), ['e2e4', 'g1f3', 'd2d4']);
+  // Black to move: scores are from the mover's side, so the order is the same way round.
+  const black = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+  const replies = [{move: 'e7e5', score: cp(-25)}, {move: 'a7a6', score: cp(-60)}, {move: 'c7c5', score: cp(-30)}];
+  assert.deepEqual(rankMoves({fen: black, lines: replies}).map(entry => entry.move), ['e7e5', 'c7c5', 'a7a6']);
 });
