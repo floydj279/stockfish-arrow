@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Stockfish Arrow",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Local Stockfish move arrows for Chess.com board analysis and bot practice.",
   "minimum_chrome_version": "116",
   "permissions": ["offscreen", "storage"],

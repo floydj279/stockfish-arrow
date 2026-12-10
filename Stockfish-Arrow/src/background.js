@@ -71,6 +71,11 @@ if (globalThis.chrome?.runtime?.onMessage) {
       fen: message.fen,
       movetime: Math.max(100, Math.min(10000, Number(message.movetime) || 1500)),
       depth: Math.max(1, Math.min(40, Math.floor(Number(message.depth) || 24))),
+      // Optional: several candidate lines, or a search limited to given moves.
+      // The engine side validates both before they reach the UCI stream.
+      multipv: message.multipv,
+      searchmoves: message.searchmoves,
+      keepHash: message.keepHash === true,
     };
     (async () => {
       if (message.type === 'CANCEL') {

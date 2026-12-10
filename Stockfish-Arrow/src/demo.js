@@ -1,6 +1,9 @@
 import {Chess} from '../vendor/chess.mjs';
 const board=document.getElementById('practice-board');
-const presets={start:undefined,mate:'6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1',endgame:'8/5pk1/6p1/8/8/5P2/6PK/3R4 w - - 0 1'};
+const presets={start:undefined,mate:'6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1',endgame:'8/5pk1/6p1/8/8/5P2/6PK/3R4 w - - 0 1',
+  // Sacrifice finder: Bxh7+ wins. Human moves: Nxe5 leaves the queen hanging and only works by calculation.
+  sacrifice:'rnbq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 5 7',
+  deep:'rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5'};
 const glyph={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 let game=new Chess(),flipped=false,selected=null;
 function render(){

@@ -38,6 +38,9 @@ export class PositionTracker {
 
   get currentFen() { return this.history[this.cursor] || null; }
 
+  /** The position one step back in the observed history, when known. */
+  get previousFen() { return this.history[this.cursor - 1] || null; }
+
   remember(fen, source) {
     if (this.currentFen === fen) return {fen, source};
     // A new branch replaces forward navigation but retains its known ancestors.
