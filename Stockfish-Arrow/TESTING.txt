@@ -1,0 +1,77 @@
+VALIDATION OF VERSION 1.1.0 — 10 December 2026
+(Human moves, Sacrifice finder, Openings)
+
+59 automated unit tests pass (node --test tests/*.test.mjs): the 30 from 1.0.0
+plus
+- Opening book: every line legal in strict notation, no opening contradicting
+  itself, generated book identical to the readable lines, transpositions,
+  priority between ticked openings, silence outside the book.
+- Sacrifice logic: static exchange evaluation, recognising real sacrifices,
+  ignoring unavoidable losses and pinned attackers, verdict grading, never
+  replacing a forced mate.
+- Human-move logic: keeps natural engine moves, steps around deep-only moves,
+  respects the loss limits, short mates, recaptures, missing data.
+- Engine controller: several candidate lines, search limited to chosen moves,
+  sanitised options (no UCI injection), reuse of the previous search only on
+  request, unchanged result shape for the plain arrow.
+
+Opening book audit against the bundled engine:
+- Every book move was searched for 0.6 s (median depth about 20) and compared
+  with the engine's own choice. First pass, 914 moves: 19 lost 0.6 pawns or
+  more. After reviewing those and the next tier down, 14 moves were replaced
+  with the engine's preference or the line was shortened.
+- Second pass on the corrected book, 910 moves: 12 lose 0.6 pawns or more.
+  Eleven are the point of their opening and were kept: Nxf7 in the Alien
+  Gambit, 3...Nc6, ...Ne4 and ...h5 in the Stafford, 1...e5 in the Englund,
+  2.f4 in the King's Gambit, 3.c3 and 4.Bc4 in the Danish, 1.c4 f5 in the
+  Dutch, and 3.Bc4 Nc6 after the Petrov move order. The twelfth, a Benko
+  sideline, was removed, leaving 909 book moves.
+
+Real engine, selection logic run in Node against the bundled WebAssembly:
+- Bxh7+ position: Sacrifice finder returns Bxh7+, verdict "winning" (+4.1).
+- 1.e4 e5 2.Nf3 d6 3.Bc4 Bg4 4.Nc3 g6: finder returns Nxe5 ("wins material");
+  Human moves replaces Nxe5 with d4.
+- 1.e4 e5 2.Nf3 Nc6: five candidate sacrifices, none accepted (best -2.0).
+- 20 positions from five well-known opening lines: Human moves agreed with
+  the engine in 18 and changed 2.
+
+Installed extension browser check:
+- Loaded the unpacked extension in headless Chrome for Testing 158.0.8127.88
+  and drove the bundled practice board: plain arrow; Vienna book moves e4, Nc3, f4
+  with a blue arrow, then the engine taking over after 3...a6; Caro-Kann as
+  Black; Sacrifice finder on and off; Human moves on and off; mate in one with
+  Human moves on; switches restored after a page reload. No page errors.
+
+Not tested: the new features on Chess.com itself. The board reader is unchanged
+from 1.0.0, and nothing here was run against a live Chess.com page or game.
+
+VALIDATION OF VERSION 1.0.0 — 20 October 2026
+
+30 automated unit tests pass:
+- Board piece extraction, orientation, FEN validation and animation overlaps.
+- Legal state tracking, castling, en passant, underpromotion and history.
+- UCI lifecycle, stale-result handling, per-tab cancellation, delayed-CANCEL
+  regression, malformed input, worker failure and resource cleanup.
+
+Real engine test:
+- Bundled Stockfish WebAssembly loaded and completed its UCI handshake.
+- Mate-in-one test position returned d1d8 (Rd8#).
+
+Installed extension browser check:
+- Loaded the unpacked Manifest V3 extension in an isolated, headless Chrome
+  for Testing 151.0.7922.34 profile.
+- Verified content UI -> service worker -> offscreen document -> Stockfish
+  worker -> move arrow on the included practice board.
+- Rd8# appeared with Mate 1; arrow coordinates were d1 to d8.
+- Flipping the board reversed the correct arrow coordinates.
+- Pause removed the arrow. No page JavaScript errors were observed.
+
+Site compatibility check:
+- Inspected the current public Chess.com /analysis board and confirmed it uses
+  wc-chess-board with .piece color/type and square-file/rank classes supported
+  by the reader. This was a DOM compatibility check, not a full authenticated
+  game session. No human opponent games were used for testing.
+
+Limits: standard chess only, largest visible supported DOM board only. Unknown
+midgame metadata requires position setup. Future Chess.com DOM changes may
+require maintenance. Stockfish source was included, not locally recompiled.

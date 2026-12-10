@@ -1,0 +1,55 @@
+THIRD-PARTY COMPONENTS AND PROVENANCE
+
+Stockfish.js 17.1.0, lite, single-threaded WebAssembly build
+Upstream: https://github.com/nmrugg/stockfish.js
+Package metadata: https://registry.npmjs.org/stockfish/17.1.0
+License: GNU General Public License version 3; see Stockfish-GPL-3.0.txt.
+The engine files are unmodified upstream release artifacts.
+
+JavaScript artifact:
+https://unpkg.com/stockfish@17.1.0/src/stockfish-17.1-lite-single-03e3232.js
+Size: 20672 bytes
+SHA-256 (base64): HIJl5S/a73l2hLSXm0LF3P4DUN8+Eah+SOTsX4bgylw=
+
+WebAssembly artifact:
+https://unpkg.com/stockfish@17.1.0/src/stockfish-17.1-lite-single-03e3232.wasm
+Size: 7280741 bytes
+SHA-256 (base64): fKMb7dFmFIkxocyE29jdnPABdE6ZlMryOjxv9JiNcIY=
+
+The artifact hashes were checked against the package CDN's published
+integrity metadata when the files were downloaded.
+
+Corresponding source is included under source-dependencies/stockfish-17.1.0/.
+It contains all 136 non-generated-engine blobs from the npm package's gitHead:
+602fd7e1a571a2be71f242942db90483731f2a1f
+https://github.com/nmrugg/stockfish.js/tree/602fd7e1a571a2be71f242942db90483731f2a1f
+Each source blob was verified against the Git tree's SHA-1 object ID. Other
+precompiled engine flavors were omitted; no C++/header/build-script sources
+were changed. Build dependencies checked into that source tree are included.
+
+The lite neural network named by src/lite_nets.h is also included:
+src/nn-9067e33176e8.nnue, 6617595 bytes
+SHA-256: 9067e33176e8c5edb7aa8db6a3aedd012f84a1f39872e86357c6c2d0993f314d
+Retrieved from the upstream v17.1.0 source tag commit:
+f9512ef9aff391026813a56855dd086cb72a2d58
+https://raw.githubusercontent.com/nmrugg/stockfish.js/f9512ef9aff391026813a56855dd086cb72a2d58/src/nn-9067e33176e8.nnue
+
+To build this flavor, use the upstream requirements documented in its README:
+Emscripten 3.1.7, Node.js, and the build toolchain required by its Makefile.
+From source-dependencies/stockfish-17.1.0 run:
+  node build.js --lite --single-threaded --no-split
+Consult node build.js --help and the included upstream README for options.
+The delivered engine binaries are upstream artifacts; we did not recompile
+them or verify byte-for-byte reproduction with a locally installed toolchain.
+
+chess.js 1.4.0
+Upstream: https://github.com/jhlywa/chess.js
+Package: https://registry.npmjs.org/chess.js/1.4.0
+ES module: https://unpkg.com/chess.js@1.4.0/dist/esm/chess.js
+License: BSD-2-Clause; see chess.js-BSD-2-Clause.txt.
+The upstream ES module is saved locally as vendor/chess.mjs.
+Size: 107052 bytes
+SHA-256 (base64): dsfDTw4umrB2Uhpdb+eGqczlN7sbbynTKpyZcLWyMtI=
+
+No affiliation with or endorsement by Chess.com or the Stockfish authors
+is implied.

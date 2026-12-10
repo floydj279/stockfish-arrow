@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Stockfish Arrow",
+  "version": "1.1.0",
+  "description": "Local Stockfish move arrows for Chess.com board analysis and bot practice.",
+  "minimum_chrome_version": "116",
+  "permissions": ["offscreen", "storage"],
+  "background": {"service_worker": "src/background.js", "type": "module"},
+  "action": {"default_title": "Toggle Stockfish Arrow"},
+  "commands": {"toggle-arrow": {"suggested_key": {"default": "Alt+Shift+S"}, "description": "Toggle Stockfish Arrow"}},
+  "content_scripts": [{"matches": ["https://www.chess.com/*", "https://chess.com/*"], "js": ["content.bundle.js"], "run_at": "document_idle"}],
+  "content_security_policy": {"extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self'; worker-src 'self';"}
+}
