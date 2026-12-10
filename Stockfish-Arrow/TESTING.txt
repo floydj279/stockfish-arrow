@@ -1,0 +1,30 @@
+VALIDATION — 20 October 2026
+
+30 automated unit tests pass:
+- Board piece extraction, orientation, FEN validation and animation overlaps.
+- Legal state tracking, castling, en passant, underpromotion and history.
+- UCI lifecycle, stale-result handling, per-tab cancellation, delayed-CANCEL
+  regression, malformed input, worker failure and resource cleanup.
+
+Real engine test:
+- Bundled Stockfish WebAssembly loaded and completed its UCI handshake.
+- Mate-in-one test position returned d1d8 (Rd8#).
+
+Installed extension browser check:
+- Loaded the unpacked Manifest V3 extension in an isolated, headless Chrome
+  for Testing 151.0.7922.34 profile.
+- Verified content UI -> service worker -> offscreen document -> Stockfish
+  worker -> move arrow on the included practice board.
+- Rd8# appeared with Mate 1; arrow coordinates were d1 to d8.
+- Flipping the board reversed the correct arrow coordinates.
+- Pause removed the arrow. No page JavaScript errors were observed.
+
+Site compatibility check:
+- Inspected the current public Chess.com /analysis board and confirmed it uses
+  wc-chess-board with .piece color/type and square-file/rank classes supported
+  by the reader. This was a DOM compatibility check, not a full authenticated
+  game session. No human opponent games were used for testing.
+
+Limits: standard chess only, largest visible supported DOM board only. Unknown
+midgame metadata requires position setup. Future Chess.com DOM changes may
+require maintenance. Stockfish source was included, not locally recompiled.
