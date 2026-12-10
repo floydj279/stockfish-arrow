@@ -1,4 +1,4 @@
-STOCKFISH ARROW — Chrome extension, version 1.1.0
+STOCKFISH ARROW — Chrome extension, version 1.2.0
 
 INSTALL (no Node, Python, API key, or subscription needed)
 1. Extract this ZIP into a permanent folder. Keep all files together.
@@ -61,6 +61,26 @@ arrow and "No sound sacrifice found".
   trusting a speculative sacrifice.
 With both switches on, a sacrifice that passes is shown first; otherwise the
 human-style move is.
+
+TOP 3 MOVES (switch in the panel, off by default)
+Draws the engine's three best moves at once, each with its number (1, 2, 3)
+on the arrow, and lists them with their scores in the panel.
+- Green is an ordinary move.
+- Orange is a sacrifice the engine backs (the same test as the Sacrifice
+  finder, so it shows even when that switch is off).
+- Gray is a move only an engine would find: it looks clearly worse in the
+  quick shallow look but holds up in the full search.
+- The thick arrow is the move the panel recommends; the other two are thinner.
+  A move far behind the first choice (15 points of winning chance or more) is
+  faded and marked "much worse": in some positions there are not three good
+  moves.
+- Numbers follow the engine's order. With Human moves on, the thick green
+  arrow may be number 2 or 3, and the engine move it passed over turns gray.
+  If the recommended move is outside the best three, it is drawn as an extra
+  arrow with its own number, or "!" for a sacrifice found by the second search.
+- A book move from a ticked opening is still shown alone, in blue.
+- Comparing three moves makes each search a little shallower than the plain
+  arrow at the same think time.
 
 OPENINGS (in the panel, all off by default)
 Tick the openings you want to play. While the game follows a ticked opening,

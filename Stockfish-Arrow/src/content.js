@@ -3,12 +3,14 @@ import {readBoard, squareCenter} from './board-reader.js';
 import {PositionTracker} from './position-tracker.js';
 import {OPENING_LIST, BOOK_DATA} from './book-data.js';
 import {bookMove} from './book.js';
-import {materialOffers, sacrificeCandidates, pickSacrifice, describeSacrifice, pickHumanMove, glanceFrom, GLANCE_DEPTH} from './move-style.js';
+import {materialOffers, sacrificeCandidates, pickSacrifice, describeSacrifice, pickHumanMove, glanceFrom, rankMoves, GLANCE_DEPTH} from './move-style.js';
 
 // Arrow and label colour for each kind of suggestion.
-const STYLE = {best: '#b4ef63', human: '#b4ef63', book: '#7cc4ff', sacrifice: '#ffb057'};
+const STYLE = {best: '#b4ef63', human: '#b4ef63', book: '#7cc4ff', sacrifice: '#ffb057', engine: '#b7bdc4'};
 // How many candidate moves the engine compares in each mode.
-const HUMAN_LINES = 5, SACRIFICE_LINES = 3;
+const HUMAN_LINES = 5, SACRIFICE_LINES = 3, TOP_LINES = 3;
+const SVG = 'http://www.w3.org/2000/svg';
+const VERDICT = {mate: 'forced mate', winning: 'winning', material: 'wins material', sound: 'sound', speculative: 'speculative'};
 // Why the engine's first choice was passed over, in plain words.
 const SKIP_REASON = {
   'gives up material': 'gives up material for compensation only an engine can count on',
@@ -25,7 +27,7 @@ function start() {
   let enabled = false, board = null, currentFen = null, lastKey = '', pending = 0;
   let stablePlacement = '', stableSince = 0, lastUrl = location.href, lastElement = null, lastMove = null;
   let movetime = 1500, dead = false, collapsed = false;
-  let human = false, sacrifice = false, openings = [], lastKind = 'best';
+  let human = false, sacrifice = false, top3 = false, openings = [], arrows = [];
   const host = document.createElement('div');
   host.id = 'stockfish-arrow-root';
   host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483646;';
@@ -44,6 +46,8 @@ function start() {
       .mode{display:flex;gap:8px;align-items:flex-start;margin:10px 0;cursor:pointer}.mode input{margin:3px 0 0;flex:none}.mode b{display:block;font-weight:600}.mode i{display:block;font-style:normal;font-size:10px;color:#95a297;line-height:1.4}
       .book{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;margin:6px 0 2px}.book label{display:flex;gap:5px;align-items:flex-start;font-size:11px;line-height:1.3;cursor:pointer}.book input{margin:1px 0 0;flex:none}
       #opening-count{color:#7cc4ff}
+      #top{margin:0 0 10px}#top:empty{display:none}.top{display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.3;margin:4px 0;color:#dfe7df}.top.main b{text-decoration:underline;text-underline-offset:3px}.top.weak{opacity:.6}
+      .top .n{flex:none;width:17px;height:17px;border-radius:50%;color:#1b211e;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}.top .s{color:#a4b2a8;font-variant-numeric:tabular-nums}.top .k{margin-left:auto;font-size:10px;color:#95a297;text-align:right}
       #detail{color:#a4b2a8;font-size:11px;line-height:1.5;margin-bottom:12px}
       button{cursor:pointer;border-radius:9px;border:1px solid #506051;padding:8px 10px;background:#2b372d;color:#e6eee6}button:hover{filter:brightness(1.12)}
       #toggle{background:#ade679;color:#18200f;border:0;font-weight:700;width:100%;padding:10px}#toggle.on{background:#303d33;color:#e5ede6}
@@ -53,14 +57,15 @@ function start() {
       #arrow{position:fixed;overflow:visible;pointer-events:none;display:none}#panel.collapsed #body{display:none}#panel.collapsed{width:238px}
       @media(max-width:600px){#panel{right:8px;bottom:8px;width:260px}}
     </style>
-    <svg id="arrow" viewBox="0 0 800 800" aria-label="Stockfish suggested move"><defs><marker id="head" markerWidth="5" markerHeight="5" refX="3.4" refY="2.5" orient="auto"><path d="M0 0 L4 2.5 L0 5 Z" fill="#b4ef63"/></marker></defs><circle id="origin" r="15" fill="#b4ef63" opacity=".85"/><line id="line" stroke="#b4ef63" stroke-width="15" stroke-linecap="round" opacity=".88" marker-end="url(#head)"/></svg>
+    <svg id="arrow" viewBox="0 0 800 800" aria-label="Stockfish suggested moves"></svg>
     <section id="panel" aria-label="Stockfish Arrow controls">
       <header><span class="mark">♞</span><div><h1>Stockfish Arrow</h1><small>17.1 Lite · local engine</small></div><button id="min" title="Collapse controls" aria-label="Collapse controls">−</button></header>
-      <div id="body"><div id="tag"></div><div id="move">Ready when you are</div><div id="detail">Best move at the selected search time.</div><p id="status" role="status">Open a Chess.com board, then enable the arrow.</p>
+      <div id="body"><div id="tag"></div><div id="move">Ready when you are</div><div id="detail">Best move at the selected search time.</div><div id="top"></div><p id="status" role="status">Open a Chess.com board, then enable the arrow.</p>
         <button id="toggle">Enable arrow</button>
         <div class="row"><label for="time">Think time</label><select id="time"><option value="500">Fast · 0.5 second</option><option value="1500" selected>Balanced · 1.5 seconds</option><option value="4000">Deep · 4 seconds</option><option value="10000">Maximum · 10 seconds</option></select></div>
         <label class="mode"><input type="checkbox" id="human"><span><b>Human moves</b><i>Natural moves only. Skips ideas that only an engine would find.</i></span></label>
         <label class="mode"><input type="checkbox" id="sacrifice"><span><b>Sacrifice finder</b><i>Checks for sacrifices that win the game or material.</i></span></label>
+        <label class="mode"><input type="checkbox" id="top3"><span><b>Top 3 moves</b><i>Numbers the three best moves. Orange is a sacrifice, gray a move only an engine would find.</i></span></label>
         <details id="openings"><summary>Openings <span id="opening-count"></span></summary>
           <p class="note">Checked openings are played from the book for as long as the game follows them. After that the engine takes over.</p>
           <div class="note">When you are White</div><div class="book" id="book-w"></div>
@@ -81,7 +86,7 @@ function start() {
   const $ = id => shadow.getElementById(id);
   const status = text => {$('status').textContent = text;};
   function cancel() {
-    pending++; lastKey = ''; lastMove = null; $('arrow').style.display = 'none'; $('tag').textContent = '';
+    pending++; lastKey = ''; lastMove = null; arrows = []; $('arrow').style.display = 'none'; $('tag').textContent = ''; $('top').replaceChildren();
     if (!dead) chrome.runtime.sendMessage({type:'CANCEL'}).catch(() => {});
   }
   function setEnabled(value) {
@@ -103,20 +108,20 @@ function start() {
   }
   const openingBoxes = () => [...shadow.querySelectorAll('.book input')];
   function showToggles() {
-    $('human').checked = human; $('sacrifice').checked = sacrifice;
+    $('human').checked = human; $('sacrifice').checked = sacrifice; $('top3').checked = top3;
     for (const box of openingBoxes()) box.checked = openings.includes(box.value);
     $('opening-count').textContent = openings.length ? `· ${openings.length} on` : '';
   }
   function togglesChanged() {
-    human = $('human').checked; sacrifice = $('sacrifice').checked;
+    human = $('human').checked; sacrifice = $('sacrifice').checked; top3 = $('top3').checked;
     openings = openingBoxes().filter(box => box.checked).map(box => box.value);   // list order = priority
-    chrome.storage.local.set({human, sacrifice, openings});
+    chrome.storage.local.set({human, sacrifice, top3, openings});
     showToggles(); cancel(); tick();
   }
-  for (const box of [$('human'), $('sacrifice'), ...openingBoxes()]) box.addEventListener('change', togglesChanged);
-  chrome.storage.local.get(['movetime', 'human', 'sacrifice', 'openings']).then(data => {
+  for (const box of [$('human'), $('sacrifice'), $('top3'), ...openingBoxes()]) box.addEventListener('change', togglesChanged);
+  chrome.storage.local.get(['movetime', 'human', 'sacrifice', 'top3', 'openings']).then(data => {
     if ([500,1500,4000,10000].includes(data.movetime)){movetime=data.movetime;$('time').value=String(movetime);}
-    human = data.human === true; sacrifice = data.sacrifice === true;
+    human = data.human === true; sacrifice = data.sacrifice === true; top3 = data.top3 === true;
     const known = OPENING_LIST.map(opening => opening.id);
     openings = Array.isArray(data.openings) ? known.filter(id => data.openings.includes(id)) : [];
     showToggles(); if (enabled) { cancel(); tick(); }
@@ -139,17 +144,39 @@ function start() {
     const rights=[...shadow.querySelectorAll('.rights input:checked')].map(e=>e.value).join('')||'-';
     applyFen(`${snap.placement} ${$('turn').value} ${rights} ${$('ep').value.trim()||'-'} 0 1`);
   });
+  const svgNode=(name,attrs)=>{const node=document.createElementNS(SVG,name);for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);return node;};
+  // Draws every arrow in `arrows`: {uci, colour, main, badge, weak}. The
+  // recommended (main) arrow is the thick one and is drawn on top.
   function draw() {
-    if (!enabled || !lastMove || !board?.boardElement.isConnected) {$('arrow').style.display='none';return;}
+    const svg=$('arrow');
+    if (!enabled || !arrows.length || !board?.boardElement.isConnected) {svg.style.display='none';return;}
     const rect=board.boardElement.getBoundingClientRect();
-    if(rect.width<40||rect.height<40){$('arrow').style.display='none';return;}
-    const a=squareCenter(lastMove.slice(0,2),board.flipped),b=squareCenter(lastMove.slice(2,4),board.flipped);
-    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),back=.022;
-    for(const [name,val] of Object.entries({x1:a.x*800,y1:a.y*800,x2:(b.x-dx/len*back)*800,y2:(b.y-dy/len*back)*800})) $('line').setAttribute(name,val);
-    $('origin').setAttribute('cx',a.x*800);$('origin').setAttribute('cy',a.y*800);
-    const colour=STYLE[lastKind]||STYLE.best;
-    $('line').setAttribute('stroke',colour);$('origin').setAttribute('fill',colour);shadow.querySelector('#head path').setAttribute('fill',colour);
-    Object.assign($('arrow').style,{display:'block',left:`${rect.left}px`,top:`${rect.top}px`,width:`${rect.width}px`,height:`${rect.height}px`});
+    if(rect.width<40||rect.height<40){svg.style.display='none';return;}
+    const shapes=[],badges=[],spots=[];
+    const order=[...arrows].sort((a,b)=>Number(a.main)-Number(b.main)||Number(b.badge||0)-Number(a.badge||0));
+    for(const arrow of order) {
+      const from=squareCenter(arrow.uci.slice(0,2),board.flipped),to=squareCenter(arrow.uci.slice(2,4),board.flipped);
+      const ax=from.x*800,ay=from.y*800,bx=to.x*800,by=to.y*800,len=Math.hypot(bx-ax,by-ay);
+      if(!len)continue;
+      const ux=(bx-ax)/len,uy=(by-ay)/len,width=arrow.main?15:10;
+      const tipX=bx-ux*8.6,tipY=by-uy*8.6,baseX=tipX-ux*width*4,baseY=tipY-uy*width*4,side=width*2.5;
+      const group=svgNode('g',{opacity:arrow.weak&&!arrow.main?.4:arrow.main?.88:.8});
+      group.append(
+        svgNode('circle',{cx:ax,cy:ay,r:width,fill:arrow.colour}),
+        svgNode('line',{x1:ax,y1:ay,x2:baseX+ux*width,y2:baseY+uy*width,stroke:arrow.colour,'stroke-width':width,'stroke-linecap':'round'}),
+        svgNode('polygon',{points:`${tipX},${tipY} ${baseX-uy*side},${baseY+ux*side} ${baseX+uy*side},${baseY-ux*side}`,fill:arrow.colour}));
+      shapes.push(group);
+      if(!arrow.badge)continue;
+      // The number sits on the shaft, moved along it if another number is already there.
+      const places=[.55,.33,.78].map(t=>({x:ax+(bx-ax)*t,y:ay+(by-ay)*t}));
+      const spot=places.find(place=>spots.every(other=>Math.hypot(other.x-place.x,other.y-place.y)>=34))||places[0];
+      spots.push(spot);
+      const label=svgNode('text',{x:spot.x,y:spot.y,'text-anchor':'middle','dominant-baseline':'central','font-size':21,'font-weight':700,'font-family':'system-ui,-apple-system,Segoe UI,sans-serif',fill:'#1b211e'});
+      label.textContent=arrow.badge;
+      badges.push({main:arrow.main,nodes:[svgNode('circle',{cx:spot.x,cy:spot.y,r:16,fill:arrow.colour,stroke:'#1b211e','stroke-width':2.5}),label]});
+    }
+    svg.replaceChildren(...shapes,...badges.flatMap(badge=>badge.nodes));
+    Object.assign(svg.style,{display:'block',left:`${rect.left}px`,top:`${rect.top}px`,width:`${rect.width}px`,height:`${rect.height}px`});
   }
   function scoreText(score,fen) {
     if(!score)return '';const value=score.value*(fen.split(' ')[1]==='w'?1:-1);
@@ -186,17 +213,34 @@ function start() {
     draw();
     if(!enabled)return;
     if(!currentFen) {$('move').textContent='Position setup needed';$('detail').textContent='Pieces found · move history unavailable';status('Open Position setup to paste FEN or confirm the board settings.');return;}
-    const key=[currentFen,movetime,human,sacrifice,openings.join(',')].join('|');
+    const key=[currentFen,movetime,human,sacrifice,top3,openings.join(',')].join('|');
     if(key===lastKey)return;
-    lastKey=key;lastMove=null;$('arrow').style.display='none';$('tag').textContent='';
+    lastKey=key;lastMove=null;arrows=[];$('arrow').style.display='none';$('tag').textContent='';$('top').replaceChildren();
     const requestId=++pending,fen=currentFen,side=fen.split(' ')[1]==='w'?'White':'Black';
     const fresh=()=>requestId===pending&&enabled;
+    // Top 3 moves: the engine's best three, classified (set once the search is back).
+    let ranked=null;
     // Show a chosen move: arrow, coloured label, and the text lines of the panel.
-    const show=(uci,kind,tag,detail,note)=>{
+    // With Top 3 moves on, the three best are drawn too; `mark` numbers a
+    // chosen move that is not one of them.
+    const show=(uci,kind,tag,detail,note,mark='')=>{
       const now=readBoard(document);
       if(!now||now.placement!==fen.split(' ')[0]) {cancel();return;}
       const move=new Chess(fen).move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});
-      lastMove=uci;lastKind=kind;board=now;draw();
+      arrows=[{uci,colour:STYLE[kind],main:true}];
+      if(ranked) {
+        arrows=ranked.map(entry=>({uci:entry.move,colour:entry.move===uci?STYLE[kind]:STYLE[entry.kind],main:entry.move===uci,badge:String(entry.rank),weak:entry.weak,score:entry.score,kind:entry.kind}));
+        if(!arrows.some(arrow=>arrow.main)) arrows.push({uci,colour:STYLE[kind],main:true,badge:mark||'!',kind,score:null});
+        $('top').replaceChildren(...arrows.map(arrow=>{
+          const row=document.createElement('div'),number=document.createElement('span'),name=document.createElement('b'),score=document.createElement('span'),what=document.createElement('span');
+          row.className=`top${arrow.main?' main':''}${arrow.weak&&!arrow.main?' weak':''}`;
+          number.className='n';number.textContent=arrow.badge;number.style.background=arrow.colour;
+          name.textContent=sanOf(fen,arrow.uci);score.className='s';score.textContent=arrow.score?shortScore(arrow.score,fen):'';
+          what.className='k';what.textContent=[arrow.kind==='sacrifice'?'sacrifice':arrow.kind==='engine'?'engine-only':arrow.weak?'much worse':'',arrow.main?'▸ play':''].filter(Boolean).join(' · ');
+          row.append(number,name,score,what);return row;
+        }));
+      }
+      lastMove=uci;board=now;draw();
       $('tag').textContent=tag;$('tag').style.color=$('move').style.color=STYLE[kind];
       $('move').textContent=`${move.san} · ${move.from} → ${move.to}`;$('detail').textContent=detail;
       status(`${note}${uci[4]?' Promote to '+({q:'queen',r:'rook',b:'bishop',n:'knight'}[uci[4]])+'.':''}`);
@@ -210,17 +254,17 @@ function start() {
         return;
       }
       // 2. Engine search. The style modes compare several candidate moves.
-      const multipv=human?HUMAN_LINES:sacrifice?SACRIFICE_LINES:1;
+      const multipv=Math.max(human?HUMAN_LINES:sacrifice?SACRIFICE_LINES:1,top3?TOP_LINES:1);
       $('move').style.color='';$('move').textContent='Thinking…';$('detail').textContent=`${side} to move · ${movetime/1000}s search`;status('Stockfish is analyzing this position locally.');
-      // Human moves first takes a quick shallow look at every move: a move that
-      // looks bad at a glance but good after a deep search is a "computer move".
+      // Human moves and Top 3 moves first take a quick shallow look at every move:
+      // one that looks bad at a glance but good after a deep search is a "computer move".
       let glance=null;
-      if(human) {
+      if(human||top3) {
         const quick=await chrome.runtime.sendMessage({type:'ANALYZE',fen,requestId:`${requestId}g`,movetime:400,depth:GLANCE_DEPTH,multipv:64});
         if(!fresh())return;
         if(quick?.ok) glance=glanceFrom(quick.lines);
       }
-      const result=await chrome.runtime.sendMessage({type:'ANALYZE',fen,requestId,movetime,depth:40,multipv,keepHash:human});
+      const result=await chrome.runtime.sendMessage({type:'ANALYZE',fen,requestId,movetime,depth:40,multipv,keepHash:human||top3});
       if(!fresh())return;
       const now=readBoard(document);
       if(!now||now.placement!==fen.split(' ')[0]) {cancel();return;}
@@ -234,7 +278,11 @@ function start() {
       const best=lines[0];
       const info=line=>[scoreText(line.score,fen),`Depth ${line.depth||'—'}`].filter(Boolean).join(' · ');
       const named=line=>`${sanOf(fen,line.move)} (${shortScore(line.score,fen)})`;
-      const offers=human||sacrifice?materialOffers(fen):null;
+      const offers=human||sacrifice||top3?materialOffers(fen):null;
+      const lastTo=human||top3?lastDestination(tracker.previousFen,fen):null;
+      if(top3) ranked=rankMoves({fen,lines,glance,lastTo,offers,count:TOP_LINES});
+      const first=ranked?.[0];
+      const rankOf=uci=>{const at=lines.findIndex(line=>line.move===uci);return at<0?'':String(at+1);};
       // 3. Sacrifice finder: have the engine judge every sacrifice in the position.
       if(sacrifice) {
         const candidates=sacrificeCandidates(fen,offers);
@@ -248,24 +296,29 @@ function start() {
         }
         const pick=pickSacrifice({fen,best,lines:judged.filter(line=>legal(fen,line.move)),candidates});
         if(pick) {
-          const label={mate:'forced mate',winning:'winning',material:'wins material',sound:'sound',speculative:'speculative'}[pick.verdict];
-          show(pick.move,'sacrifice',`Sacrifice · ${label}`,info(pick),`${describeSacrifice(pick)} ${pick.isBest?'It is also the engine\'s top choice.':`Engine\'s safest move: ${named(best)}.`}`);
+          show(pick.move,'sacrifice',`Sacrifice · ${VERDICT[pick.verdict]}`,info(pick),`${describeSacrifice(pick)} ${pick.isBest?'It is also the engine\'s top choice.':`Engine\'s safest move: ${named(best)}.`}`,rankOf(pick.move));
           return;
         }
       }
       // 4. Human moves: the most natural move that is nearly as good as the best one.
       if(human) {
-        const pick=pickHumanMove({fen,lines,glance,lastTo:lastDestination(tracker.previousFen,fen),offers});
+        const pick=pickHumanMove({fen,lines,glance,lastTo,offers});
         if(pick?.changed) {
           const why=pick.skipped.map(tag=>SKIP_REASON[tag]).find(Boolean)||'is less natural for almost the same result';
-          show(pick.move,'human','Human move',info(pick),`${side} to move. The engine's first choice ${named(best)} ${why}.`);
+          // The passed-over first choice is the engine-only move: gray, unless it is a sacrifice.
+          if(first?.kind==='best') first.kind='engine';
+          show(pick.move,'human','Human move',info(pick),`${side} to move. The engine's first choice ${named(best)} ${why}.`,rankOf(pick.move));
           return;
         }
         const odd=(pick?.unusual||[]).map(tag=>SKIP_REASON[tag]).find(Boolean);
-        show(best.move,'human','Human move',info(best),odd?`${side} to move. This move ${odd}, but no natural move comes close to it here.`:`${side} to move. The engine's top choice is also the natural move here.${sacrifice?' No sound sacrifice found.':''}`);
+        if(first?.kind==='engine'&&!odd) {show(best.move,'engine','Engine-only move',info(best),`${side} to move. This move only works because of something deep in the calculation, but no natural move comes close to it here.`);return;}
+        show(best.move,first?.kind==='engine'?'engine':'human',first?.kind==='engine'?'Engine-only move':'Human move',info(best),odd?`${side} to move. This move ${odd}, but no natural move comes close to it here.`:`${side} to move. The engine's top choice is also the natural move here.${sacrifice?' No sound sacrifice found.':''}`);
         return;
       }
-      show(best.move,'best','',info(best),`${side} to move. Arrow updates after the next move.${sacrifice?' No sound sacrifice found.':''}`);
+      // 5. Plain best move. With Top 3 moves on, its colour says what kind of move it is.
+      if(first?.kind==='sacrifice') {show(best.move,'sacrifice',`Sacrifice · ${VERDICT[first.sacrifice.verdict]}`,info(best),`${describeSacrifice(first.sacrifice)} It is also the engine's top choice.`);return;}
+      if(first?.kind==='engine') {show(best.move,'engine','Engine-only move',info(best),`${side} to move. This move only works because of something deep in the calculation. Turn on Human moves for a more natural choice.`);return;}
+      show(best.move,'best','',info(best),`${side} to move. ${top3?'Arrows update':'Arrow updates'} after the next move.${sacrifice?' No sound sacrifice found.':''}`);
     } catch(error) {
       if(requestId!==pending)return;
       $('tag').textContent='';$('move').style.color='';$('move').textContent='Analysis unavailable';status(`${error.message} Pause and enable the arrow to retry.`);

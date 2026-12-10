@@ -351,3 +351,51 @@ export function pickHumanMove({fen, lines, glance = null, lastTo = null, offers 
   // `skipped` explains a replaced first choice; `unusual` one that had to stay.
   return result(chosen.line, chosen.line === best ? {tags: chosen.tags, unusual: odd} : {tags: chosen.tags, skipped: odd});
 }
+
+// ---- Top moves, colour-coded ----------------------------------------------
+
+/** A move this many win-chance points behind the best one is marked as much worse. */
+export const WEAK_LOSS = 15;
+
+/**
+ * Classify the engine's best `count` moves for display, numbered from 1.
+ *
+ * lines:  engine candidates, best first: [{move, score, pv, depth}]
+ * glance: glanceFrom() of a shallow search, when available
+ *
+ * Each result has a `kind`:
+ *   'sacrifice' - a real material sacrifice the engine backs (see pickSacrifice)
+ *   'engine'    - looks clearly worse at a glance but holds up in the deep
+ *                 search: a move only an engine would find
+ *   'best'      - an ordinary move
+ * `weak` marks a move far behind the first choice, whatever its kind.
+ */
+export function rankMoves({fen, lines, glance = null, lastTo = null, offers = materialOffers(fen), count = 3}) {
+  const best = lines?.[0];
+  if (!best?.move) return [];
+  const bestWin = winPercent(best.score);
+  const byMove = new Map(offers.map(offer => [offer.uci, offer]));
+  const candidates = sacrificeCandidates(fen, offers);
+  const glanceBest = glance?.best ? winPercent(glance.best) : null;
+  const ranked = [];
+  // The engine's first choice stays first. The rest go best score first: the
+  // engine can report them out of order when its last depth was cut short.
+  const rest = lines.slice(1).filter(line => line?.move).sort((a, b) => scoreRank(b.score) - scoreRank(a.score));
+  for (const line of [best, ...rest]) {
+    if (ranked.length >= count) break;
+    if (!line?.move || ranked.some(entry => entry.move === line.move)) continue;
+    const offer = byMove.get(line.move);
+    const loss = Math.max(0, bestWin - winPercent(line.score));
+    const seen = glanceBest === null ? null : glance.moves?.[line.move];
+    const glanceGap = seen ? Math.max(0, glanceBest - winPercent(seen)) : null;
+    const tags = offer ? naturalness({offer, fen, glanceGap, lastTo}).tags : [];
+    const sacrifice = pickSacrifice({fen, best, lines: [line], candidates});
+    const shortMate = line.score?.type === 'mate' && line.score.value > 0 && line.score.value <= 3;
+    // Hidden point: it looked bad at a glance, and the deep search won most of that back.
+    const hidden = glanceGap !== null && glanceGap >= GLANCE_GAP && loss <= HUMAN_TOLERANCE_DEEP && glanceGap - loss >= GLANCE_GAP;
+    const kind = sacrifice ? 'sacrifice' : hidden && !shortMate ? 'engine' : 'best';
+    ranked.push({rank: ranked.length + 1, move: line.move, score: line.score, pv: line.pv || [], depth: line.depth,
+      kind, loss, weak: loss >= WEAK_LOSS, tags, sacrifice});
+  }
+  return ranked;
+}
